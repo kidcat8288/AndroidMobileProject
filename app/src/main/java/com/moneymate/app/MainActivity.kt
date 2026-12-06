@@ -40,6 +40,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+// added for transaction dates
+import com.moneymate.app.transactions.showTransactionDatePicker
 import com.moneymate.app.auth.AuthGate
 import com.moneymate.app.auth.AuthStore
 import com.moneymate.app.receipt.ReceiptDraft
@@ -266,22 +268,35 @@ private fun ActivityPage(
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     var expensesOnly by rememberSaveable { mutableStateOf(false) }
+    var incomeOnly by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    val filtered = transactions.filter { (it.name.contains(search, true) || it.category.contains(search, true)) && (!expensesOnly || it.kind == TransactionKind.EXPENSE) }.sortedByDescending { it.timestamp }
+    val filtered = transactions.filter { (it.name.contains(search, true) || it.category.contains(search, true)) && (!expensesOnly || it.kind == TransactionKind.EXPENSE) && (!incomeOnly || it.kind == TransactionKind.INCOME) }.sortedByDescending { it.timestamp }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Title("Activity", "Search, filter, and sort your records") }
         item { OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search transactions") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(16.dp)) }
         item {
-            FilterChip(
-                selected = expensesOnly,
-                onClick = { expensesOnly = !expensesOnly },
-                label = { Text("Expenses only") },
-                leadingIcon = {
-                    if (expensesOnly) {
-                        Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = expensesOnly,
+                    onClick = { expensesOnly = !expensesOnly },
+                    label = { Text("Expenses only") },
+                    leadingIcon = {
+                        if (expensesOnly) {
+                            Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize))
+                        }
                     }
-                }
-            )
+                )
+                FilterChip(
+                    selected = incomeOnly,
+                    onClick = { incomeOnly = !incomeOnly },
+                    label = { Text("Income only") },
+                    leadingIcon = {
+                        if (incomeOnly) {
+                            Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize))
+                        }
+                    }
+                )
+            }
         }
         if (filtered.isEmpty()) item { Empty("No matching transactions", "Try another search or add a record.") }
         items(filtered, key = { it.id }) { transaction ->
@@ -465,6 +480,8 @@ private fun AddTransaction(
     var amount by rememberSaveable { mutableStateOf(receiptDraft?.total?.let { String.format(Locale.US, "%.2f", it) }.orEmpty()) }
     var category by rememberSaveable { mutableStateOf(if (receiptDraft == null) "Food" else "Other") }
     var kind by rememberSaveable { mutableStateOf(TransactionKind.EXPENSE) }
+    var dateMillis by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showRecognizedText by rememberSaveable { mutableStateOf(false) }
     var submitted by rememberSaveable { mutableStateOf(false) }
     val categories = listOf("Food", "Transport", "Shopping", "Housing", "Salary", "Other")
@@ -474,6 +491,11 @@ private fun AddTransaction(
         }
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Description") }, singleLine = true)
         OutlinedTextField(amount, { amount = it.filter { character -> character.isDigit() || character == '.' } }, Modifier.fillMaxWidth(), label = { Text("Amount") }, prefix = { Text("$") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+        OutlinedButton(onClick = { showTransactionDatePicker(context, dateMillis) { picked -> dateMillis = picked } }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.CalendarMonth, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Date: ${displayDateLong(dateMillis)}")
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TransactionKind.entries.forEach { choice -> FilterChip(selected = kind == choice, onClick = { kind = choice }, label = { Text(choice.name.lowercase().replaceFirstChar { it.titlecase() }) }) } }
         Text("Category", color = Muted, fontSize = 13.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -496,7 +518,8 @@ private fun AddTransaction(
                             name = name.ifBlank { category },
                             category = category,
                             amount = parsedAmount,
-                            kind = kind
+                            kind = kind,
+                            timestamp = dateMillis
                         )
                     )
                 }
@@ -512,6 +535,7 @@ private fun Empty(title: String, subtitle: String) { Column(Modifier.fillMaxWidt
 private fun categoryColor(category: String) = when (category) { "Food" -> Gold; "Transport" -> Blue; "Shopping" -> ChartRed; "Housing" -> ChartGreen; else -> Color(0xFF9B78BF) }
 private fun currency(value: Double): String = NumberFormat.getCurrencyInstance(Locale.US).format(value)
 private fun displayDate(value: Long): String = SimpleDateFormat("MMM d", Locale.US).format(Date(value))
+private fun displayDateLong(value: Long): String = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(value))
 
 private class TransactionStore(context: Context) {
     private val prefs = context.getSharedPreferences("moneymate", Context.MODE_PRIVATE)
