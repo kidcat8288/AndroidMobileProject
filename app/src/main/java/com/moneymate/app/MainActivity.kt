@@ -226,6 +226,7 @@ private fun Dashboard(transactions: List<Transaction>, userName: String, onAdd: 
                 Summary("Spent", expenses, Red, Icons.Default.ArrowUpward, Modifier.weight(1f))
             }
         }
+        item { FinancialTipsCard() }
         item { Row(verticalAlignment = Alignment.CenterVertically) { Text("Recent activity", fontWeight = FontWeight.Bold, fontSize = 19.sp, modifier = Modifier.weight(1f)); TextButton(onClick = onAdd) { Text("Add new") } } }
         items(transactions.take(5), key = { it.id }) { TransactionRow(it) }
     }
